@@ -4,44 +4,49 @@
 <meta charset="utf-8">
 <title>StormCar</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="./vendor/leaflet.css"/>
 <style>
-  :root{--grn:#35e06a;--bg:#0a0d10;--line:#2a3138;--mut:#8a97a2}
-  *{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+  :root{--grn:#35e06a;--bg:#0a0d10;--line:#2a3138;--mut:#8a97a2;--red:#e2574b}
+  *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:#e8eef2;font-family:system-ui,sans-serif;overflow:hidden}
   #stage{position:fixed;inset:0}
   video{display:none}
-  #cam,#over,#map{position:absolute;inset:0;width:100%;height:100%}
-  #map{display:none;z-index:1}
-  .bar{position:absolute;z-index:5;background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(6px)}
-  #top{top:calc(10px + env(safe-area-inset-top));left:12px;display:flex;align-items:center;gap:8px;padding:6px 8px}
-  #mode{font-weight:600;font-size:14px;padding:6px 10px}
-  #eng{border:0;border-radius:18px;padding:9px 16px;font-weight:600;font-size:14px;background:#2a3138;color:#cfd8de}
+  #cam,#over{position:absolute;inset:0;width:100%;height:100%}
+  #map{position:absolute;inset:0;display:none;z-index:1;background:#0c1116}
+  .bar{background:rgba(14,18,22,.74);border:1px solid var(--line);border-radius:22px}
+  #top{position:absolute;z-index:6;top:calc(8px + env(safe-area-inset-top));left:10px;display:flex;align-items:center;gap:6px;padding:5px 7px}
+  #mode{font-weight:600;font-size:13px;padding:6px 9px}
+  #eng{border:0;border-radius:18px;padding:9px 15px;font-weight:700;font-size:13px;background:#2a3138;color:#cfd8de}
   #eng.on{background:var(--grn);color:#042}
-  #gear{border:0;background:transparent;color:var(--mut);font-size:18px;padding:6px 8px}
-  #wheelbox{position:absolute;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:60px;height:60px;z-index:6;
-    background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center}
-  #wheel{width:38px;height:38px;transition:transform .12s linear}
-  #statusbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));
-    width:min(46%,300px);height:12px;background:rgba(255,255,255,.14);border-radius:8px;z-index:6}
-  #dot{position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;
+  #gear{border:0;background:transparent;color:var(--mut);font-size:17px;padding:5px 7px}
+  #info{position:absolute;z-index:6;top:calc(8px + env(safe-area-inset-top));right:10px;font-size:11px;color:var(--mut);
+        padding:7px 11px;text-align:right;line-height:1.5}
+  #info b{color:#e8eef2;font-size:13px}
+  .pill{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}
+  .ok{background:var(--grn)} .bad{background:var(--red)} .idle{background:#5e6b74}
+  #wheelbox{position:absolute;z-index:6;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;
+    background:rgba(14,18,22,.74);border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center}
+  #wheel{width:34px;height:34px;transition:transform .1s linear}
+  #statusbar{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));
+    width:min(44%,280px);height:11px;background:rgba(255,255,255,.14);border-radius:8px}
+  #dot{position:absolute;top:50%;left:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;
     background:radial-gradient(circle,rgba(53,224,106,.9),rgba(53,224,106,0) 70%)}
-  #switch{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:7;display:flex;gap:6px;
-    background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:24px;padding:5px}
-  #switch button{border:0;background:transparent;color:var(--mut);font-weight:600;font-size:14px;padding:9px 16px;border-radius:20px}
+  #switch{position:absolute;z-index:7;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:5px;
+    background:rgba(14,18,22,.74);border:1px solid var(--line);border-radius:24px;padding:5px}
+  #switch button{border:0;background:transparent;color:var(--mut);font-weight:600;font-size:13px;padding:8px 15px;border-radius:20px}
   #switch button.on{background:var(--grn);color:#042}
-  #info{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:5;font-size:12px;color:var(--mut);
-    background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:18px;padding:8px 12px;text-align:right}
-  #info b{color:#e8eef2}
-  dialog{background:#14181d;color:#e8eef2;border:1px solid var(--line);border-radius:14px;padding:18px;width:280px}
-  dialog input{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid var(--line);background:#0a0d10;color:#fff}
-  dialog button{margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:var(--grn);color:#042;font-weight:600}
-  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;color:var(--mut);font-size:14px;text-align:center;max-width:70%}
+  #hint{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);max-width:76%;text-align:center;
+    font-size:13px;color:#cfd8de;background:rgba(10,13,16,.78);border:1px solid var(--line);border-radius:14px;padding:12px 16px;line-height:1.5}
+  dialog{background:#14181d;color:#e8eef2;border:1px solid var(--line);border-radius:14px;padding:16px;width:270px}
+  dialog input{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid var(--line);background:#0a0d10;color:#fff;font-size:15px}
+  dialog .row{display:flex;gap:8px;margin-top:12px}
+  dialog button{flex:1;padding:10px;border:0;border-radius:8px;background:var(--grn);color:#042;font-weight:600}
+  dialog button.alt{background:#2a3138;color:#cfd8de}
 </style>
 </head>
 <body>
 <div id="stage">
-  <video id="vid" playsinline muted></video>
+  <video id="vid" playsinline muted autoplay></video>
   <canvas id="cam"></canvas>
   <canvas id="over"></canvas>
   <div id="map"></div>
@@ -49,156 +54,261 @@
   <div class="bar" id="top">
     <span id="mode">Lane keep</span>
     <button id="eng">ENGAGE</button>
-    <button id="gear">⚙</button>
+    <button id="gear">&#9881;</button>
   </div>
-  <div id="info">steering <b id="sv">0</b><br><span id="extra">throttle: you</span></div>
+
+  <div class="bar" id="info">
+    steering <b id="sv">0</b><br>
+    <span><i class="pill idle" id="pCam"></i>cam</span>
+    <span><i class="pill idle" id="pCar"></i>car</span>
+    <span><i class="pill idle" id="pGps"></i>gps</span><br>
+    <span id="extra">throttle: you</span>
+  </div>
 
   <div id="wheelbox"><svg id="wheel" viewBox="0 0 24 24" fill="none" stroke="#35e06a" stroke-width="1.8">
     <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.3" fill="#35e06a"/>
     <path d="M12 9.7V3M10 13.7 4.6 17M14 13.7 19.4 17"/></svg></div>
+
   <div id="statusbar"><div id="dot"></div></div>
+
   <div id="switch">
     <button id="bLane" class="on">Lane</button>
     <button id="bGps">GPS</button>
   </div>
-  <div class="hint" id="hint">Point the camera at the path, then press ENGAGE</div>
+
+  <div id="hint">Starting camera&hellip;</div>
 </div>
 
 <dialog id="cfg">
-  <div style="font-weight:600">Car connection</div>
+  <div style="font-weight:600;font-size:15px">Car address</div>
   <input id="ip" value="http://192.168.4.1">
-  <div style="font-size:12px;color:#8a97a2;margin-top:6px">The StormCar board address. Join its Wi-Fi first.</div>
-  <button id="save">Save</button>
+  <div style="font-size:11px;color:#8a97a2;margin-top:6px">Join the StormCar Wi-Fi first.</div>
+  <div class="row"><button id="test" class="alt">Test beep</button><button id="save">Save</button></div>
 </dialog>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="./vendor/leaflet.js"></script>
 <script>
-var vid=document.getElementById('vid'), cam=document.getElementById('cam'), over=document.getElementById('over');
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var stage=$('stage'), vid=$('vid'), cam=$('cam'), over=$('over');
 var cctx=cam.getContext('2d'), octx=over.getContext('2d');
-var sv=document.getElementById('sv'), wheel=document.getElementById('wheel'), dot=document.getElementById('dot');
-var hint=document.getElementById('hint'), extra=document.getElementById('extra');
-var engBtn=document.getElementById('eng');
-var base=localStorage.getItem('ip')||'http://192.168.4.1';
-document.getElementById('ip').value=base;
-var engaged=false, mode='lane', steer=0, lastSend=0, lastSteerSent=999;
+var hint=$('hint'), extra=$('extra'), sv=$('sv'), wheel=$('wheel'), dot=$('dot');
+var pCam=$('pCam'), pCar=$('pCar'), pGps=$('pGps');
+var engBtn=$('eng');
 
-// ---- settings dialog ----
-document.getElementById('gear').onclick=()=>document.getElementById('cfg').showModal();
-document.getElementById('save').onclick=()=>{base=document.getElementById('ip').value.trim();localStorage.setItem('ip',base);document.getElementById('cfg').close();};
+var base = localStorage.getItem('ip') || 'http://192.168.4.1';
+$('ip').value = base;
+var engaged=false, mode='lane', steer=0, camOk=false;
 
-// ---- engage + mode ----
-engBtn.onclick=()=>{engaged=!engaged;engBtn.classList.toggle('on',engaged);engBtn.textContent=engaged?'ENGAGED':'ENGAGE';
-  hint.style.display=engaged?'none':'block'; if(engaged&&mode==='gps') beep('go'); if(!engaged) send(0);};
-function setMode(m){mode=m;
-  document.getElementById('mode').textContent=m==='lane'?'Lane keep':'GPS';
-  document.getElementById('bLane').classList.toggle('on',m==='lane');
-  document.getElementById('bGps').classList.toggle('on',m==='gps');
-  document.getElementById('map').style.display=m==='gps'?'block':'none';
-  over.style.display=m==='gps'?'none':'block';
-  if(m==='gps'){startGps();hint.textContent='Tap the map to set a destination, then ENGAGE';}
-  else hint.textContent='Point the camera at the path, then press ENGAGE';
-  hint.style.display=engaged?'none':'block';}
-document.getElementById('bLane').onclick=()=>setMode('lane');
-document.getElementById('bGps').onclick=()=>setMode('gps');
+function setHint(t){ if(t){hint.textContent=t;hint.style.display='block';} else hint.style.display='none'; }
+function pill(el,cls){ el.className='pill '+cls; }
 
-// ---- send steering to the board (throttled, -100..100) ----
-function send(a){a=Math.max(-100,Math.min(100,Math.round(a)));
-  var now=Date.now(); if(now-lastSend<60 && a===lastSteerSent) return;
-  lastSend=now; lastSteerSent=a;
-  fetch(base+'/s?a='+a).catch(()=>{});}
-function beep(t){fetch(base+'/beep?t='+t).catch(()=>{});}
-function show(a){sv.textContent=Math.round(a);wheel.style.transform='rotate('+(a*1.2)+'deg)';dot.style.left=(50+a*0.34)+'%';}
+/* ---------------- talking to the car ---------------- */
+var lastSend=0,lastVal=999,carOk=false;
+function send(a){
+  a=Math.max(-100,Math.min(100,Math.round(a)));
+  var now=Date.now();
+  if(now-lastSend<70 && a===lastVal) return;
+  lastSend=now; lastVal=a;
+  fetch(base+'/s?a='+a).then(function(){carOk=true;pill(pCar,'ok');})
+                       .catch(function(){carOk=false;pill(pCar,'bad');});
+}
+function beep(t){ fetch(base+'/beep?t='+t).catch(function(){}); }
+function show(a){ sv.textContent=Math.round(a); wheel.style.transform='rotate('+(a*1.2)+'deg)'; dot.style.left=(50+a*0.34)+'%'; }
 
-// ================= LANE MODE (camera) =================
-var W=160,H=120, tmp=document.createElement('canvas'); tmp.width=W; tmp.height=H;
+/* ---------------- settings ---------------- */
+$('gear').onclick=function(){ $('cfg').showModal(); };
+$('save').onclick=function(){ base=$('ip').value.trim(); localStorage.setItem('ip',base); $('cfg').close(); send(0); };
+$('test').onclick=function(){ base=$('ip').value.trim(); beep('go'); };
+
+/* ---------------- engage / modes ---------------- */
+engBtn.onclick=function(){
+  engaged=!engaged;
+  engBtn.classList.toggle('on',engaged);
+  engBtn.textContent=engaged?'ENGAGED':'ENGAGE';
+  if(engaged){ setHint(null); if(mode==='gps') beep('go'); }
+  else { send(0); idleHint(); }
+};
+function idleHint(){
+  if(mode==='lane') setHint(camOk?'Point at the path, then ENGAGE':'Camera not running — see the red dot above.');
+  else setHint(dest?'Press ENGAGE to drive to the pin':'Tap the map to drop a destination');
+}
+function setMode(m){
+  mode=m;
+  $('mode').textContent = m==='lane' ? 'Lane keep' : 'GPS';
+  $('bLane').classList.toggle('on',m==='lane');
+  $('bGps').classList.toggle('on',m==='gps');
+  $('map').style.display = m==='gps' ? 'block' : 'none';
+  over.style.display = 'block';
+  cam.style.display = m==='lane' ? 'block' : 'none';
+  if(m==='gps'){ startGps(); if(map) setTimeout(function(){map.invalidateSize();},60); }
+  octx.clearRect(0,0,over.width,over.height);
+  idleHint();
+}
+$('bLane').onclick=function(){setMode('lane');};
+$('bGps').onclick=function(){setMode('gps');};
+
+/* ---------------- canvas sizing ---------------- */
+function fit(){ cam.width=over.width=stage.clientWidth; cam.height=over.height=stage.clientHeight; }
+window.addEventListener('resize',fit); fit();
+
+/* ---------------- CAMERA ---------------- */
+function startCam(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    pill(pCam,'bad');
+    setHint('This build cannot reach the camera API. Install the newest APK.');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({
+    video:{ facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720} }, audio:false
+  }).then(function(st){
+    vid.srcObject=st;
+    return vid.play();
+  }).then(function(){
+    camOk=true; pill(pCam,'ok'); idleHint();
+    requestAnimationFrame(loop);
+  }).catch(function(e){
+    pill(pCam,'bad');
+    setHint('Camera error: '+(e && e.name ? e.name : 'unknown')+
+            (e && e.message ? ' — '+e.message : '')+
+            '\nIf it says NotAllowed, enable Camera for StormCar in Android settings.');
+  });
+}
+startCam();
+
+/* ---------------- lane detection (simple, fast) ---------------- */
+var W=160,H=120,tmp=document.createElement('canvas');
+tmp.width=W; tmp.height=H;
 var tctx=tmp.getContext('2d',{willReadFrequently:true});
-navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})
-  .then(st=>{vid.srcObject=st;vid.play();requestAnimationFrame(loop);})
-  .catch(e=>{hint.textContent='Camera blocked — allow camera for StormCar.';});
-
-function fit(){cam.width=over.width=stage.clientWidth;cam.height=over.height=stage.clientHeight;}
-var stage=document.getElementById('stage'); addEventListener('resize',fit); fit();
 
 function detectLane(){
   tctx.drawImage(vid,0,0,W,H);
-  var band=tctx.getImageData(0,Math.floor(H*0.60),W,Math.floor(H*0.30)).data;
-  var cols=new Float32Array(W), bw=W, bh=band.length/4/W;
-  for(var i=0;i<band.length;i+=4){var x=(i/4)%W;cols[x]+=(band[i]+band[i+1]+band[i+2])/3;}
-  for(var x=0;x<W;x++)cols[x]/=bh;
-  // target = darkest region (a tape line / dark path). weighted centroid of dark pixels.
-  var min=1e9,max=-1e9; for(x=0;x<W;x++){if(cols[x]<min)min=cols[x];if(cols[x]>max)max=cols[x];}
-  var contrast=max-min; if(contrast<18) return null;            // nothing clear to follow
-  var thr=min+contrast*0.35, sum=0,wsum=0;
-  for(x=0;x<W;x++){if(cols[x]<thr){var wgt=(thr-cols[x]);sum+=wgt;wsum+=wgt*x;}}
+  var y0=Math.floor(H*0.60), bh=Math.floor(H*0.30);
+  var d=tctx.getImageData(0,y0,W,bh).data;
+  var cols=new Float32Array(W);
+  for(var i=0;i<d.length;i+=4){ var x=(i>>2)%W; cols[x]+=(d[i]+d[i+1]+d[i+2])/3; }
+  var x2; for(x2=0;x2<W;x2++) cols[x2]/=bh;
+  var min=1e9,max=-1e9;
+  for(x2=0;x2<W;x2++){ if(cols[x2]<min)min=cols[x2]; if(cols[x2]>max)max=cols[x2]; }
+  var contrast=max-min;
+  if(contrast<16) return null;
+  var thr=min+contrast*0.35, sum=0, wsum=0;
+  for(x2=0;x2<W;x2++){ if(cols[x2]<thr){ var w=thr-cols[x2]; sum+=w; wsum+=w*x2; } }
   if(sum<=0) return null;
-  return (wsum/sum)/W;                                           // 0..1 target position
+  return (wsum/sum)/W;
 }
 
-function drawPath(targetN){
-  octx.clearRect(0,0,over.width,over.height);
+function drawPath(t){
   var w=over.width,h=over.height;
+  octx.clearRect(0,0,w,h);
   var botY=h, topY=h*0.46, botW=w*0.5, topW=w*0.07;
-  var topX = targetN==null ? w/2 : (w*0.5 + (targetN-0.5)*w);
+  var topX = (t==null) ? w/2 : (w*0.5 + (t-0.5)*w);
   octx.beginPath();
-  octx.moveTo(w/2-botW/2,botY);octx.lineTo(w/2+botW/2,botY);
-  octx.lineTo(topX+topW/2,topY);octx.lineTo(topX-topW/2,topY);octx.closePath();
+  octx.moveTo(w/2-botW/2,botY); octx.lineTo(w/2+botW/2,botY);
+  octx.lineTo(topX+topW/2,topY); octx.lineTo(topX-topW/2,topY); octx.closePath();
+  if(t==null){ octx.fillStyle='rgba(226,87,75,.16)'; octx.fill(); return; }
   var g=octx.createLinearGradient(0,topY,0,botY);
-  g.addColorStop(0,'rgba(53,224,106,0)');g.addColorStop(.5,'rgba(53,224,106,.30)');g.addColorStop(1,'rgba(53,224,106,.55)');
-  octx.fillStyle=targetN==null?'rgba(230,80,80,.18)':g;octx.fill();
-  if(targetN!=null){octx.strokeStyle='rgba(120,255,170,.95)';octx.lineWidth=6;octx.shadowColor='rgba(53,224,106,.9)';octx.shadowBlur=14;
-    octx.beginPath();octx.moveTo(w/2-botW/2,botY);octx.lineTo(topX-topW/2,topY);octx.stroke();
-    octx.beginPath();octx.moveTo(w/2+botW/2,botY);octx.lineTo(topX+topW/2,topY);octx.stroke();octx.shadowBlur=0;}
+  g.addColorStop(0,'rgba(53,224,106,0)');
+  g.addColorStop(.5,'rgba(53,224,106,.30)');
+  g.addColorStop(1,'rgba(53,224,106,.55)');
+  octx.fillStyle=g; octx.fill();
+  octx.strokeStyle='rgba(120,255,170,.95)'; octx.lineWidth=6;
+  octx.shadowColor='rgba(53,224,106,.9)'; octx.shadowBlur=14;
+  octx.beginPath(); octx.moveTo(w/2-botW/2,botY); octx.lineTo(topX-topW/2,topY); octx.stroke();
+  octx.beginPath(); octx.moveTo(w/2+botW/2,botY); octx.lineTo(topX+topW/2,topY); octx.stroke();
+  octx.shadowBlur=0;
 }
 
-var lostCount=0;
+var lost=0;
 function loop(){
   if(mode==='lane' && vid.readyState>=2){
-    cam.getContext('2d').drawImage(vid,0,0,cam.width,cam.height);
+    cctx.drawImage(vid,0,0,cam.width,cam.height);
     var t=detectLane();
     drawPath(t);
-    if(t==null){lostCount++; if(engaged&&lostCount===12) beep('stop');}
-    else{lostCount=0;
-      var want=(t-0.5)*200;                 // -100..100
-      steer += (want-steer)*0.25;           // smooth
+    if(t==null){ lost++; if(engaged && lost===15) beep('stop'); }
+    else{
+      lost=0;
+      var want=(t-0.5)*200;
+      steer += (want-steer)*0.25;
       if(engaged) send(steer);
+      show(steer);
     }
-    show(engaged? steer : (t==null?0:(t-0.5)*200));
   }
   requestAnimationFrame(loop);
 }
 
-// ================= GPS MODE =================
-var map,me,dest,myLL=null,heading=null,gpsStarted=false,arrived=false;
+/* ---------------- GPS ---------------- */
+var map=null,meMark=null,dest=null,myLL=null,heading=null,started=false,arrived=false;
+
 function startGps(){
-  if(gpsStarted) return; gpsStarted=true;
-  if(!window.L){hint.textContent='Map needs internet — steering still works by compass.';}
-  else{map=L.map('map',{zoomControl:false,attributionControl:false}).setView([51.0,4.2],16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-    map.on('click',e=>{if(dest)map.removeLayer(dest);dest=L.circleMarker(e.latlng,{color:'#35e06a',radius:9}).addTo(map);arrived=false;extra.textContent='dest set';});}
-  navigator.geolocation.watchPosition(p=>{
-    myLL={lat:p.coords.latitude,lng:p.coords.longitude};
-    if(p.coords.heading!=null&&!isNaN(p.coords.heading))heading=p.coords.heading;
-    if(map){if(!me)me=L.circleMarker([myLL.lat,myLL.lng],{color:'#1d6ff2',radius:7}).addTo(map);
-      else me.setLatLng([myLL.lat,myLL.lng]); map.panTo([myLL.lat,myLL.lng]);}
-    gpsStep();
-  },()=>{hint.textContent='Location blocked — allow location for StormCar.';},{enableHighAccuracy:true});
+  if(!started){
+    started=true;
+    if(window.L){
+      map=L.map('map',{zoomControl:false,attributionControl:false}).setView([50.85,4.35],17);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+      map.on('click',function(e){
+        if(dest) map.removeLayer(dest);
+        dest=L.circleMarker(e.latlng,{color:'#35e06a',fillColor:'#35e06a',fillOpacity:.9,radius:9}).addTo(map);
+        arrived=false; idleHint();
+      });
+    }
+    if(!navigator.geolocation){ pill(pGps,'bad'); return; }
+    navigator.geolocation.watchPosition(function(p){
+      myLL={lat:p.coords.latitude,lng:p.coords.longitude};
+      if(p.coords.heading!=null && !isNaN(p.coords.heading)) heading=p.coords.heading;
+      pill(pGps,'ok');
+      if(map){
+        var ll=[myLL.lat,myLL.lng];
+        if(!meMark){ meMark=L.circleMarker(ll,{color:'#1d6ff2',fillColor:'#1d6ff2',fillOpacity:.9,radius:7}).addTo(map); map.setView(ll,18); }
+        else meMark.setLatLng(ll);
+      }
+      gpsStep();
+    },function(e){
+      pill(pGps,'bad');
+      setHint('Location error: '+(e&&e.message?e.message:'blocked')+'\nEnable Location for StormCar.');
+    },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  }
 }
-function bearing(a,b){var y=Math.sin((b.lng-a.lng)*Math.PI/180)*Math.cos(b.lat*Math.PI/180);
-  var x=Math.cos(a.lat*Math.PI/180)*Math.sin(b.lat*Math.PI/180)-Math.sin(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.cos((b.lng-a.lng)*Math.PI/180);
-  return (Math.atan2(y,x)*180/Math.PI+360)%360;}
-function dist(a,b){var R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
-  var s=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
-  return 2*R*Math.asin(Math.sqrt(s));}
+function bearing(a,b){
+  var y=Math.sin((b.lng-a.lng)*Math.PI/180)*Math.cos(b.lat*Math.PI/180);
+  var x=Math.cos(a.lat*Math.PI/180)*Math.sin(b.lat*Math.PI/180)-
+        Math.sin(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.cos((b.lng-a.lng)*Math.PI/180);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+function distM(a,b){
+  var R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
+  var s=Math.pow(Math.sin(dLat/2),2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.pow(Math.sin(dLng/2),2);
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function drawArrow(deg){
+  var w=over.width,h=over.height;
+  octx.clearRect(0,0,w,h);
+  octx.save(); octx.translate(w/2,h*0.5); octx.rotate(deg*Math.PI/180);
+  octx.fillStyle='rgba(53,224,106,.92)';
+  octx.beginPath(); octx.moveTo(0,-70); octx.lineTo(38,50); octx.lineTo(0,28); octx.lineTo(-38,50); octx.closePath();
+  octx.fill(); octx.restore();
+}
 function gpsStep(){
   if(mode!=='gps'||!myLL||!dest) return;
-  var d=dist(myLL,dest.getLatLng());
+  var dll=dest.getLatLng(), d=distM(myLL,dll);
   extra.textContent=Math.round(d)+' m to go';
-  if(d<4){if(!arrived){arrived=true;beep('arrive');engaged=false;engBtn.classList.remove('on');engBtn.textContent='ENGAGE';send(0);} return;}
-  var want=bearing(myLL,dest.getLatLng());
-  var err=((want-(heading==null?want:heading)+540)%360)-180;   // -180..180
+  if(d<4){
+    if(!arrived){
+      arrived=true; beep('arrive');
+      engaged=false; engBtn.classList.remove('on'); engBtn.textContent='ENGAGE';
+      send(0); setHint('Arrived.');
+    }
+    return;
+  }
+  var want=bearing(myLL,dll);
+  var err=((want-(heading==null?want:heading)+540)%360)-180;
+  drawArrow(err);
   var st=Math.max(-100,Math.min(100,err*1.5));
-  show(st); if(engaged) send(st);
+  show(st);
+  if(engaged) send(st);
 }
+
+idleHint();
 </script>
 </body>
 </html>

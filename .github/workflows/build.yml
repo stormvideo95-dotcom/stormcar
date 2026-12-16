@@ -53,6 +53,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Bundle Leaflet into the app (works with no internet)
+        run: |
+          mkdir -p app/src/main/assets/vendor
+          curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/leaflet.js  -o app/src/main/assets/vendor/leaflet.js
+          curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/leaflet.css -o app/src/main/assets/vendor/leaflet.css
+          ls -la app/src/main/assets/vendor
+
       - name: Build APK
         run: gradle assembleDebug --no-daemon
 
