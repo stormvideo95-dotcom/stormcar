@@ -22,6 +22,7 @@
 
 #include <WiFi.h>
 #include <WebServer.h>
+#include "melody.h"
 
 const char* AP_SSID = "StormCar";
 const char* AP_PASS = "stormcar1";
@@ -51,7 +52,6 @@ void setSteering(int a){
 }
 
 // ---------- buzzer (non-blocking melody player) ----------
-struct Note { int f; int d; };            // freq Hz (0 = rest), ms
 Note mArrive[] = {{784,120},{988,120},{1319,220},{0,60},{1319,160}};   // happy rising
 Note mStop[]   = {{330,180},{0,80},{330,180},{0,80},{262,260}};         // low "ease off"
 Note mGo[]     = {{988,90},{1319,150}};                                 // quick "go"
