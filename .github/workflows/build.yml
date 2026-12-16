@@ -44,8 +44,11 @@ jobs:
           java-version: '17'
       - name: Accept licenses & install SDK packages
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          echo "using sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          yes | "$SDKM" "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
