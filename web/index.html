@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flash StormCar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js"></script>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+       gap:20px;background:#0a0d10;color:#e8eef2;font-family:system-ui,sans-serif;text-align:center;padding:24px}
+  h1{font-weight:600;margin:0;font-size:24px}
+  p{color:#8a97a2;max-width:360px;line-height:1.6;margin:0}
+  .car{font-size:40px}
+  esp-web-install-button{--esp-tools-button-color:#042;--esp-tools-button-text-color:#042}
+  button.flash{background:#35e06a;color:#042;border:0;border-radius:14px;padding:16px 28px;font-size:17px;font-weight:600}
+  .steps{text-align:left;font-size:14px;color:#8a97a2;max-width:360px;line-height:1.8}
+  .note{font-size:12px;color:#5e6b74}
+</style>
+</head>
+<body>
+  <div class="car">🚗</div>
+  <h1>Flash StormCar</h1>
+  <p>Plug the ESP32-WROVER into this computer with a USB cable, then press the button and pick its port.</p>
+
+  <esp-web-install-button manifest="./manifest.json">
+    <button class="flash" slot="activate">Connect &amp; flash</button>
+    <span slot="unsupported">Open this page in desktop Chrome or Edge — those support flashing.</span>
+    <span slot="not-allowed">You need a secure (https) connection — this GitHub Pages link already is.</span>
+  </esp-web-install-button>
+
+  <div class="steps">
+    After flashing:<br>
+    1. On your phone, join Wi-Fi <b>StormCar</b> (pass <b>stormcar1</b>)<br>
+    2. Open <b>http://192.168.4.1</b><br>
+    3. Slider moves the servo · buttons fire the buzzer
+  </div>
+  <p class="note">If it stalls on "Connecting…", tap the BOOT button on the board while it connects.</p>
+</body>
+</html>

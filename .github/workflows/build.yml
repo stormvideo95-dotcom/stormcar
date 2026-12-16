@@ -1,0 +1,60 @@
+name: build-firmware-and-flasher
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install arduino-cli + ESP32 core
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/bin sh
+          echo "$HOME/bin" >> $GITHUB_PATH
+          export PATH="$HOME/bin:$PATH"
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+
+      - name: Compile
+        run: |
+          export PATH="$HOME/bin:$PATH"
+          arduino-cli compile -b esp32:esp32:esp32wrover firmware/stormcar_hands --output-dir build
+
+      - name: Merge into one flashable image
+        run: |
+          python3 -m pip install --quiet esptool
+          BOOT_APP0=$(find "$HOME/.arduino15" -name boot_app0.bin | head -1)
+          cd build
+          python3 -m esptool --chip esp32 merge_bin -o firmware.bin \
+            0x1000  stormcar_hands.ino.bootloader.bin \
+            0x8000  stormcar_hands.ino.partitions.bin \
+            0xe000  "$BOOT_APP0" \
+            0x10000 stormcar_hands.ino.bin
+
+      - name: Assemble the web flasher site
+        run: |
+          mkdir -p site
+          cp web/index.html web/manifest.json site/
+          cp build/firmware.bin site/firmware.bin
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
