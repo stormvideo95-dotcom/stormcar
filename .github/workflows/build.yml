@@ -1,4 +1,4 @@
-name: build-firmware-and-flasher
+name: build-firmware-apk-and-flasher
 on:
   push:
     branches: [main]
@@ -15,20 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # ---------- ESP32 firmware ----------
       - name: Install arduino-cli
         uses: arduino/setup-arduino-cli@v2
-
       - name: Install ESP32 core
         run: |
           URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index --additional-urls $URL
           arduino-cli core install esp32:esp32 --additional-urls $URL
-
-      - name: Compile
-        run: |
-          arduino-cli compile -b esp32:esp32:esp32wrover firmware/stormcar_hands --output-dir build
-
-      - name: Merge into one flashable image
+      - name: Compile firmware
+        run: arduino-cli compile -b esp32:esp32:esp32wrover firmware/stormcar_hands --output-dir build
+      - name: Merge firmware into one image
         run: |
           python3 -m pip install --quiet esptool
           BOOT_APP0=$(find "$HOME/.arduino15" -name boot_app0.bin | head -1)
@@ -39,11 +36,32 @@ jobs:
             0xe000  "$BOOT_APP0" \
             0x10000 stormcar_hands.ino.bin
 
-      - name: Assemble the web flasher site
+      # ---------- Android APK ----------
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install SDK packages
+        run: yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+
+      # ---------- assemble the Pages site ----------
+      - name: Assemble site
         run: |
           mkdir -p site
-          cp web/index.html web/manifest.json site/
+          cp web/landing.html  site/index.html
+          cp web/index.html    site/flash.html
+          cp web/manifest.json site/manifest.json
           cp build/firmware.bin site/firmware.bin
+          cp app/build/outputs/apk/debug/app-debug.apk site/stormcar.apk
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StormCar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root{--grn:#35e06a;--bg:#0a0d10;--line:#2a3138;--mut:#8a97a2}
+  *{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:#e8eef2;font-family:system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  video{display:none}
+  #cam,#over,#map{position:absolute;inset:0;width:100%;height:100%}
+  #map{display:none;z-index:1}
+  .bar{position:absolute;z-index:5;background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(6px)}
+  #top{top:calc(10px + env(safe-area-inset-top));left:12px;display:flex;align-items:center;gap:8px;padding:6px 8px}
+  #mode{font-weight:600;font-size:14px;padding:6px 10px}
+  #eng{border:0;border-radius:18px;padding:9px 16px;font-weight:600;font-size:14px;background:#2a3138;color:#cfd8de}
+  #eng.on{background:var(--grn);color:#042}
+  #gear{border:0;background:transparent;color:var(--mut);font-size:18px;padding:6px 8px}
+  #wheelbox{position:absolute;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:60px;height:60px;z-index:6;
+    background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center}
+  #wheel{width:38px;height:38px;transition:transform .12s linear}
+  #statusbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));
+    width:min(46%,300px);height:12px;background:rgba(255,255,255,.14);border-radius:8px;z-index:6}
+  #dot{position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;
+    background:radial-gradient(circle,rgba(53,224,106,.9),rgba(53,224,106,0) 70%)}
+  #switch{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:7;display:flex;gap:6px;
+    background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:24px;padding:5px}
+  #switch button{border:0;background:transparent;color:var(--mut);font-weight:600;font-size:14px;padding:9px 16px;border-radius:20px}
+  #switch button.on{background:var(--grn);color:#042}
+  #info{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:5;font-size:12px;color:var(--mut);
+    background:rgba(14,18,22,.72);border:1px solid var(--line);border-radius:18px;padding:8px 12px;text-align:right}
+  #info b{color:#e8eef2}
+  dialog{background:#14181d;color:#e8eef2;border:1px solid var(--line);border-radius:14px;padding:18px;width:280px}
+  dialog input{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid var(--line);background:#0a0d10;color:#fff}
+  dialog button{margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:var(--grn);color:#042;font-weight:600}
+  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;color:var(--mut);font-size:14px;text-align:center;max-width:70%}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="vid" playsinline muted></video>
+  <canvas id="cam"></canvas>
+  <canvas id="over"></canvas>
+  <div id="map"></div>
+
+  <div class="bar" id="top">
+    <span id="mode">Lane keep</span>
+    <button id="eng">ENGAGE</button>
+    <button id="gear">⚙</button>
+  </div>
+  <div id="info">steering <b id="sv">0</b><br><span id="extra">throttle: you</span></div>
+
+  <div id="wheelbox"><svg id="wheel" viewBox="0 0 24 24" fill="none" stroke="#35e06a" stroke-width="1.8">
+    <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.3" fill="#35e06a"/>
+    <path d="M12 9.7V3M10 13.7 4.6 17M14 13.7 19.4 17"/></svg></div>
+  <div id="statusbar"><div id="dot"></div></div>
+  <div id="switch">
+    <button id="bLane" class="on">Lane</button>
+    <button id="bGps">GPS</button>
+  </div>
+  <div class="hint" id="hint">Point the camera at the path, then press ENGAGE</div>
+</div>
+
+<dialog id="cfg">
+  <div style="font-weight:600">Car connection</div>
+  <input id="ip" value="http://192.168.4.1">
+  <div style="font-size:12px;color:#8a97a2;margin-top:6px">The StormCar board address. Join its Wi-Fi first.</div>
+  <button id="save">Save</button>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var vid=document.getElementById('vid'), cam=document.getElementById('cam'), over=document.getElementById('over');
+var cctx=cam.getContext('2d'), octx=over.getContext('2d');
+var sv=document.getElementById('sv'), wheel=document.getElementById('wheel'), dot=document.getElementById('dot');
+var hint=document.getElementById('hint'), extra=document.getElementById('extra');
+var engBtn=document.getElementById('eng');
+var base=localStorage.getItem('ip')||'http://192.168.4.1';
+document.getElementById('ip').value=base;
+var engaged=false, mode='lane', steer=0, lastSend=0, lastSteerSent=999;
+
+// ---- settings dialog ----
+document.getElementById('gear').onclick=()=>document.getElementById('cfg').showModal();
+document.getElementById('save').onclick=()=>{base=document.getElementById('ip').value.trim();localStorage.setItem('ip',base);document.getElementById('cfg').close();};
+
+// ---- engage + mode ----
+engBtn.onclick=()=>{engaged=!engaged;engBtn.classList.toggle('on',engaged);engBtn.textContent=engaged?'ENGAGED':'ENGAGE';
+  hint.style.display=engaged?'none':'block'; if(engaged&&mode==='gps') beep('go'); if(!engaged) send(0);};
+function setMode(m){mode=m;
+  document.getElementById('mode').textContent=m==='lane'?'Lane keep':'GPS';
+  document.getElementById('bLane').classList.toggle('on',m==='lane');
+  document.getElementById('bGps').classList.toggle('on',m==='gps');
+  document.getElementById('map').style.display=m==='gps'?'block':'none';
+  over.style.display=m==='gps'?'none':'block';
+  if(m==='gps'){startGps();hint.textContent='Tap the map to set a destination, then ENGAGE';}
+  else hint.textContent='Point the camera at the path, then press ENGAGE';
+  hint.style.display=engaged?'none':'block';}
+document.getElementById('bLane').onclick=()=>setMode('lane');
+document.getElementById('bGps').onclick=()=>setMode('gps');
+
+// ---- send steering to the board (throttled, -100..100) ----
+function send(a){a=Math.max(-100,Math.min(100,Math.round(a)));
+  var now=Date.now(); if(now-lastSend<60 && a===lastSteerSent) return;
+  lastSend=now; lastSteerSent=a;
+  fetch(base+'/s?a='+a).catch(()=>{});}
+function beep(t){fetch(base+'/beep?t='+t).catch(()=>{});}
+function show(a){sv.textContent=Math.round(a);wheel.style.transform='rotate('+(a*1.2)+'deg)';dot.style.left=(50+a*0.34)+'%';}
+
+// ================= LANE MODE (camera) =================
+var W=160,H=120, tmp=document.createElement('canvas'); tmp.width=W; tmp.height=H;
+var tctx=tmp.getContext('2d',{willReadFrequently:true});
+navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})
+  .then(st=>{vid.srcObject=st;vid.play();requestAnimationFrame(loop);})
+  .catch(e=>{hint.textContent='Camera blocked — allow camera for StormCar.';});
+
+function fit(){cam.width=over.width=stage.clientWidth;cam.height=over.height=stage.clientHeight;}
+var stage=document.getElementById('stage'); addEventListener('resize',fit); fit();
+
+function detectLane(){
+  tctx.drawImage(vid,0,0,W,H);
+  var band=tctx.getImageData(0,Math.floor(H*0.60),W,Math.floor(H*0.30)).data;
+  var cols=new Float32Array(W), bw=W, bh=band.length/4/W;
+  for(var i=0;i<band.length;i+=4){var x=(i/4)%W;cols[x]+=(band[i]+band[i+1]+band[i+2])/3;}
+  for(var x=0;x<W;x++)cols[x]/=bh;
+  // target = darkest region (a tape line / dark path). weighted centroid of dark pixels.
+  var min=1e9,max=-1e9; for(x=0;x<W;x++){if(cols[x]<min)min=cols[x];if(cols[x]>max)max=cols[x];}
+  var contrast=max-min; if(contrast<18) return null;            // nothing clear to follow
+  var thr=min+contrast*0.35, sum=0,wsum=0;
+  for(x=0;x<W;x++){if(cols[x]<thr){var wgt=(thr-cols[x]);sum+=wgt;wsum+=wgt*x;}}
+  if(sum<=0) return null;
+  return (wsum/sum)/W;                                           // 0..1 target position
+}
+
+function drawPath(targetN){
+  octx.clearRect(0,0,over.width,over.height);
+  var w=over.width,h=over.height;
+  var botY=h, topY=h*0.46, botW=w*0.5, topW=w*0.07;
+  var topX = targetN==null ? w/2 : (w*0.5 + (targetN-0.5)*w);
+  octx.beginPath();
+  octx.moveTo(w/2-botW/2,botY);octx.lineTo(w/2+botW/2,botY);
+  octx.lineTo(topX+topW/2,topY);octx.lineTo(topX-topW/2,topY);octx.closePath();
+  var g=octx.createLinearGradient(0,topY,0,botY);
+  g.addColorStop(0,'rgba(53,224,106,0)');g.addColorStop(.5,'rgba(53,224,106,.30)');g.addColorStop(1,'rgba(53,224,106,.55)');
+  octx.fillStyle=targetN==null?'rgba(230,80,80,.18)':g;octx.fill();
+  if(targetN!=null){octx.strokeStyle='rgba(120,255,170,.95)';octx.lineWidth=6;octx.shadowColor='rgba(53,224,106,.9)';octx.shadowBlur=14;
+    octx.beginPath();octx.moveTo(w/2-botW/2,botY);octx.lineTo(topX-topW/2,topY);octx.stroke();
+    octx.beginPath();octx.moveTo(w/2+botW/2,botY);octx.lineTo(topX+topW/2,topY);octx.stroke();octx.shadowBlur=0;}
+}
+
+var lostCount=0;
+function loop(){
+  if(mode==='lane' && vid.readyState>=2){
+    cam.getContext('2d').drawImage(vid,0,0,cam.width,cam.height);
+    var t=detectLane();
+    drawPath(t);
+    if(t==null){lostCount++; if(engaged&&lostCount===12) beep('stop');}
+    else{lostCount=0;
+      var want=(t-0.5)*200;                 // -100..100
+      steer += (want-steer)*0.25;           // smooth
+      if(engaged) send(steer);
+    }
+    show(engaged? steer : (t==null?0:(t-0.5)*200));
+  }
+  requestAnimationFrame(loop);
+}
+
+// ================= GPS MODE =================
+var map,me,dest,myLL=null,heading=null,gpsStarted=false,arrived=false;
+function startGps(){
+  if(gpsStarted) return; gpsStarted=true;
+  if(!window.L){hint.textContent='Map needs internet — steering still works by compass.';}
+  else{map=L.map('map',{zoomControl:false,attributionControl:false}).setView([51.0,4.2],16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    map.on('click',e=>{if(dest)map.removeLayer(dest);dest=L.circleMarker(e.latlng,{color:'#35e06a',radius:9}).addTo(map);arrived=false;extra.textContent='dest set';});}
+  navigator.geolocation.watchPosition(p=>{
+    myLL={lat:p.coords.latitude,lng:p.coords.longitude};
+    if(p.coords.heading!=null&&!isNaN(p.coords.heading))heading=p.coords.heading;
+    if(map){if(!me)me=L.circleMarker([myLL.lat,myLL.lng],{color:'#1d6ff2',radius:7}).addTo(map);
+      else me.setLatLng([myLL.lat,myLL.lng]); map.panTo([myLL.lat,myLL.lng]);}
+    gpsStep();
+  },()=>{hint.textContent='Location blocked — allow location for StormCar.';},{enableHighAccuracy:true});
+}
+function bearing(a,b){var y=Math.sin((b.lng-a.lng)*Math.PI/180)*Math.cos(b.lat*Math.PI/180);
+  var x=Math.cos(a.lat*Math.PI/180)*Math.sin(b.lat*Math.PI/180)-Math.sin(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.cos((b.lng-a.lng)*Math.PI/180);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+function dist(a,b){var R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
+  var s=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));}
+function gpsStep(){
+  if(mode!=='gps'||!myLL||!dest) return;
+  var d=dist(myLL,dest.getLatLng());
+  extra.textContent=Math.round(d)+' m to go';
+  if(d<4){if(!arrived){arrived=true;beep('arrive');engaged=false;engBtn.classList.remove('on');engBtn.textContent='ENGAGE';send(0);} return;}
+  var want=bearing(myLL,dest.getLatLng());
+  var err=((want-(heading==null?want:heading)+540)%360)-180;   // -180..180
+  var st=Math.max(-100,Math.min(100,err*1.5));
+  show(st); if(engaged) send(st);
+}
+</script>
+</body>
+</html>
